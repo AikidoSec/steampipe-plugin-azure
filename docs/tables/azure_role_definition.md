@@ -12,6 +12,8 @@ Azure Role Definition is a resource within Microsoft Azure that represents a col
 
 The `azure_role_definition` table provides insights into Role Definitions within Microsoft Azure. As a DevOps engineer, explore role-specific details through this table, including permissions, trust policies, and associated metadata. Utilize it to manage access to your Azure resources, group together permissions into roles, and gain insights into role-specific details.
 
+The `permissions` column contains, per permission block, `actions`, `notActions`, `dataActions`, `notDataActions`, and, when set, the ABAC `condition` and `conditionVersion`.
+
 ## Examples
 
 ### List the custom roles

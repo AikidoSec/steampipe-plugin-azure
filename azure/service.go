@@ -128,11 +128,15 @@ func GetNewSessionUpdated(ctx context.Context, d *plugin.QueryData) (session *Se
 	// - Azure announcement: https://learn.microsoft.com/en-us/previous-versions/azure/germany/germany-welcome
 	var cred azcore.TokenCredential
 	var cloudConfiguration cloud.Configuration
+	// Left unset for the public cloud so azidentity keeps honouring AZURE_AUTHORITY_HOST.
+	var credentialOptions azcore.ClientOptions
 	switch environment {
 	case "AZURECHINACLOUD":
 		cloudConfiguration = cloud.AzureChina
+		credentialOptions.Cloud = cloudConfiguration
 	case "AZUREUSGOVERNMENTCLOUD":
 		cloudConfiguration = cloud.AzureGovernment
+		credentialOptions.Cloud = cloudConfiguration
 	default:
 		cloudConfiguration = cloud.AzurePublic
 	}
@@ -157,7 +161,7 @@ func GetNewSessionUpdated(ctx context.Context, d *plugin.QueryData) (session *Se
 			tenantID,
 			clientID,
 			clientSecret,
-			nil,
+			&azidentity.ClientSecretCredentialOptions{ClientOptions: credentialOptions},
 		)
 		if err != nil {
 			logger.Error("GetNewSessionUpdated", "client_secret_credential_error", err)
@@ -188,7 +192,7 @@ func GetNewSessionUpdated(ctx context.Context, d *plugin.QueryData) (session *Se
 			clientID,
 			certs,
 			key,
-			nil,
+			&azidentity.ClientCertificateCredentialOptions{ClientOptions: credentialOptions},
 		)
 		if err != nil {
 			logger.Error("GetNewSessionUpdated", "client_certificate_credential_error", err)
@@ -200,7 +204,7 @@ func GetNewSessionUpdated(ctx context.Context, d *plugin.QueryData) (session *Se
 			clientID,
 			username,
 			password,
-			nil,
+			&azidentity.UsernamePasswordCredentialOptions{ClientOptions: credentialOptions},
 		)
 		if err != nil {
 			logger.Error("GetNewSessionUpdated", "username_password_credential_error", err)

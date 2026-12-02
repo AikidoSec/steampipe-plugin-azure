@@ -3,7 +3,7 @@ package azure
 import (
 	"context"
 
-	"github.com/Azure/azure-sdk-for-go/profiles/latest/authorization/mgmt/authorization"
+	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/authorization/armauthorization/v3"
 	"github.com/turbot/steampipe-plugin-sdk/v5/grpc/proto"
 	"github.com/turbot/steampipe-plugin-sdk/v5/plugin/transform"
 
@@ -55,37 +55,37 @@ func tableAzureRoleDefinition(_ context.Context) *plugin.Table {
 				Name:        "role_name",
 				Description: "Current state of the role definition.",
 				Type:        proto.ColumnType_STRING,
-				Transform:   transform.FromField("RoleDefinitionProperties.RoleName"),
+				Transform:   transform.FromField("Properties.RoleName"),
 			},
 			{
 				Name:        "role_type",
 				Description: "Name of the role definition.",
 				Type:        proto.ColumnType_STRING,
-				Transform:   transform.FromField("RoleDefinitionProperties.RoleType"),
+				Transform:   transform.FromField("Properties.RoleType"),
 			},
 			{
 				Name:        "description",
 				Description: "Description of the role definition.",
 				Type:        proto.ColumnType_STRING,
-				Transform:   transform.FromField("RoleDefinitionProperties.Description"),
+				Transform:   transform.FromField("Properties.Description"),
 			},
 			{
 				Name:        "assignable_scopes",
 				Description: "A list of assignable scopes for which the role definition can be assigned.",
 				Type:        proto.ColumnType_JSON,
-				Transform:   transform.FromField("RoleDefinitionProperties.AssignableScopes"),
+				Transform:   transform.FromField("Properties.AssignableScopes"),
 			},
 			{
 				Name:        "permissions",
 				Description: "A list of actions, which can be accessed.",
 				Type:        proto.ColumnType_JSON,
-				Transform:   transform.FromField("RoleDefinitionProperties.Permissions"),
+				Transform:   transform.FromField("Properties.Permissions"),
 			},
 			{
 				Name:        "title",
 				Description: ColumnDescriptionTitle,
 				Type:        proto.ColumnType_STRING,
-				Transform:   transform.FromField("RoleDefinitionProperties.RoleName"),
+				Transform:   transform.FromField("Properties.RoleName"),
 			},
 			{
 				Name:        "akas",
@@ -100,40 +100,30 @@ func tableAzureRoleDefinition(_ context.Context) *plugin.Table {
 //// LIST FUNCTION
 
 func listIamRoleDefinitions(ctx context.Context, d *plugin.QueryData, _ *plugin.HydrateData) (interface{}, error) {
-	session, err := GetNewSession(ctx, d, "MANAGEMENT")
+	session, err := GetNewSessionUpdated(ctx, d)
 	if err != nil {
+		plugin.Logger(ctx).Error("azure_role_definition.listIamRoleDefinitions", "session_error", err)
 		return nil, err
 	}
-	subscriptionID := session.SubscriptionID
-	authorizationClient := authorization.NewRoleDefinitionsClientWithBaseURI(session.ResourceManagerEndpoint, subscriptionID)
-	authorizationClient.Authorizer = session.Authorizer
 
-	// Apply Retry rule
-	ApplyRetryRules(ctx, &authorizationClient, d.Connection)
-
-	result, err := authorizationClient.List(ctx, "/subscriptions/"+subscriptionID, "")
+	client, err := armauthorization.NewRoleDefinitionsClient(session.Cred, session.ClientOptions)
 	if err != nil {
+		plugin.Logger(ctx).Error("azure_role_definition.listIamRoleDefinitions", "client_error", err)
 		return nil, err
 	}
-	for _, roleDefinition := range result.Values() {
-		d.StreamListItem(ctx, roleDefinition)
-		// Check if context has been cancelled or if the limit has been hit (if specified)
-		// if there is a limit, it will return the number of rows required to reach this limit
-		if d.RowsRemaining(ctx) == 0 {
-			return nil, nil
-		}
-	}
 
-	for result.NotDone() {
+	pager := client.NewListPager("/subscriptions/"+session.SubscriptionID, nil)
+	for pager.More() {
 		// Wait for rate limiting
 		d.WaitForListRateLimit(ctx)
 
-		err = result.NextWithContext(ctx)
+		page, err := pager.NextPage(ctx)
 		if err != nil {
+			plugin.Logger(ctx).Error("azure_role_definition.listIamRoleDefinitions", "api_error", err)
 			return nil, err
 		}
 
-		for _, roleDefinition := range result.Values() {
+		for _, roleDefinition := range page.Value {
 			d.StreamListItem(ctx, roleDefinition)
 			// Check if context has been cancelled or if the limit has been hit (if specified)
 			// if there is a limit, it will return the number of rows required to reach this limit
@@ -143,31 +133,30 @@ func listIamRoleDefinitions(ctx context.Context, d *plugin.QueryData, _ *plugin.
 		}
 	}
 
-	return nil, err
+	return nil, nil
 }
 
 //// HYDRATE FUNCTIONS
 
 func getIamRoleDefinition(ctx context.Context, d *plugin.QueryData, h *plugin.HydrateData) (interface{}, error) {
-	plugin.Logger(ctx).Trace("getIamRoleDefinition")
-
-	session, err := GetNewSession(ctx, d, "MANAGEMENT")
+	session, err := GetNewSessionUpdated(ctx, d)
 	if err != nil {
+		plugin.Logger(ctx).Error("azure_role_definition.getIamRoleDefinition", "session_error", err)
 		return nil, err
 	}
-	subscriptionID := session.SubscriptionID
+
+	client, err := armauthorization.NewRoleDefinitionsClient(session.Cred, session.ClientOptions)
+	if err != nil {
+		plugin.Logger(ctx).Error("azure_role_definition.getIamRoleDefinition", "client_error", err)
+		return nil, err
+	}
+
 	name := d.EqualsQuals["name"].GetStringValue()
-
-	authorizationClient := authorization.NewRoleDefinitionsClientWithBaseURI(session.ResourceManagerEndpoint, subscriptionID)
-	authorizationClient.Authorizer = session.Authorizer
-
-	// Apply Retry rule
-	ApplyRetryRules(ctx, &authorizationClient, d.Connection)
-
-	op, err := authorizationClient.Get(ctx, "/subscriptions/"+subscriptionID, name)
+	op, err := client.Get(ctx, "/subscriptions/"+session.SubscriptionID, name, nil)
 	if err != nil {
+		plugin.Logger(ctx).Error("azure_role_definition.getIamRoleDefinition", "api_error", err)
 		return nil, err
 	}
 
-	return op, nil
+	return op.RoleDefinition, nil
 }
