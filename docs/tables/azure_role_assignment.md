@@ -91,6 +91,35 @@ where
   and json_extract(perm.value, '$.actions') = '["*"]';
 ```
 
+### List role assignments with an ABAC condition
+Identify role assignments whose access is restricted by an attribute-based access control (ABAC) condition. This is useful when assessing the effective permissions of a principal, since a conditional assignment grants less than the role definition alone.
+
+```sql+postgres
+select
+  name,
+  id,
+  principal_id,
+  condition,
+  condition_version
+from
+  azure_role_assignment
+where
+  condition is not null;
+```
+
+```sql+sqlite
+select
+  name,
+  id,
+  principal_id,
+  condition,
+  condition_version
+from
+  azure_role_assignment
+where
+  condition is not null;
+```
+
 ### Role assignments at the resource group scope
 Retrieve all role assignments that grant permissions at a specific resource group level.
 

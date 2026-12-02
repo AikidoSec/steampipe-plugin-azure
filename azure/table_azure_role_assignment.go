@@ -113,6 +113,18 @@ func tableAzureIamRoleAssignment(_ context.Context) *plugin.Table {
 				Transform:   transform.FromField("Properties.RoleDefinitionID"),
 			},
 			{
+				Name:        "condition",
+				Description: "The ABAC condition that restricts the role assignment.",
+				Type:        proto.ColumnType_STRING,
+				Transform:   transform.FromField("Properties.Condition"),
+			},
+			{
+				Name:        "condition_version",
+				Description: "Version of the condition. Currently the only accepted value is 2.0.",
+				Type:        proto.ColumnType_STRING,
+				Transform:   transform.FromField("Properties.ConditionVersion"),
+			},
+			{
 				Name:        "title",
 				Description: ColumnDescriptionTitle,
 				Type:        proto.ColumnType_STRING,
